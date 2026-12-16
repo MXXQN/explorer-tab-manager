@@ -4,6 +4,8 @@ Open a folder link twice and Explorer takes you back to the same tab.
 It stays where you left it. When you reopen Explorer, your active folder
 loads first and the other tabs follow in the background.
 
+![Tab manager showing four sample folders](https://raw.githubusercontent.com/MXXQN/explorer-tab-manager/c3df904d48b38d0e9c5fa2c78600734fb1747ed3/screenshots/tab-manager.png)
+
 ## Try it
 
 1. Press **Ctrl+Shift+A** to search your open tabs. Click a result to
@@ -35,6 +37,15 @@ loads first and the other tabs follow in the background.
   from single-window mode.
 - **Keyboard shortcuts**. Change or clear individual shortcuts and reset
   them to their defaults. If another app uses a shortcut, pick a new one.
+
+## Settings and shortcuts
+
+Windhawk sets the defaults for all users. Changes in Tab manager apply
+only to your Windows account and take priority over those defaults.
+Use Reset in Tab manager to go back to the Windhawk defaults.
+
+Create desktop shortcut saves a normal Windows folder shortcut. It stays
+on your desktop and opens the folder even if you remove this mod.
 
 ## Compatibility
 

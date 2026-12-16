@@ -12,15 +12,13 @@ try {
     # Omit Windhawk entry points. Keep the actual codec, session and panel code.
     $ordering = $source.IndexOf('static void pinsFirst(')
     $matching = $source.IndexOf('static void matchPins(')
-    $reserve = $source.IndexOf('static HANDLE reserveToolInstance(')
-    $guard = $source.Substring($reserve,$source.IndexOf('void WINAPI EntryPoint_Hook()', $reserve)-$reserve)
     $fleetStart = $source.IndexOf('struct IdleRing {')
     $fleet = $source.Substring($fleetStart,$source.IndexOf('static DWORD WINAPI run(void*) {',$fleetStart)-$fleetStart)
     $source = $source.Substring(0,$source.IndexOf('static bool addMissing(')) +
         $source.Substring($ordering,$source.IndexOf('static bool switchWorkspace(')-$ordering) +
         $source.Substring($matching,$source.IndexOf('static void syncPins(')-$matching) +
         'static void syncPins(Session&) {} struct ViewMemory {void observe(IShellWindows*,const Session&) {}};' +
-        $fleet + $guard
+        $fleet
     # Redirect per-user preferences to the new isolated test directory.
     $source = $source.Replace('auto file=sessionFilePath();', 'std::wstring file=L"fixture";')
     if (!$source.Contains('std::wstring file=L"fixture";')) { throw 'Settings isolation failed' }

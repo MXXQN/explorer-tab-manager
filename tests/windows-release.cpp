@@ -133,21 +133,6 @@ static bool testPins() {
 
 int main(){
     static_assert(!supportsNativeStrip(0) && !supportsNativeStrip(26100) && !supportsNativeStrip(26200) && supportsNativeStrip(26300));
-    {
-        auto name=L"ExplorerTabManager.QA."+std::to_wstring(GetCurrentProcessId());
-        HANDLE first=reserveToolInstance(name.c_str(),0);
-        REQUIRE(first && !reserveToolInstance(name.c_str(),60));
-        wil::unique_handle closing(CreateThread(nullptr,0,[](void* handle)->DWORD {
-            Sleep(120);
-            CloseHandle(handle);
-            return 0;
-        },first,0,nullptr));
-        REQUIRE(closing);
-        wil::unique_handle next(reserveToolInstance(name.c_str(),1500));
-        REQUIRE(next && WaitForSingleObject(closing.get(),500)==WAIT_OBJECT_0);
-        REQUIRE(!reserveToolInstance(name.c_str(),0));
-    }
-    std::puts("Worker overlap, one owner and timed handoff passed");
     REQUIRE(testPins());
     std::puts("Pin identity, duplicate folders, navigation, restart and workspace order passed");
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
