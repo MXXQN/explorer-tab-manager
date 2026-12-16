@@ -30,6 +30,8 @@ $methods = (Get-SessionFragment '    void deferUnavailable(' '// Store local cal
 $journal = (Get-SessionFragment 'struct TabJournal {' '    void checkpoint(').Replace('    void ', '    constexpr void ')
 $localPath = (Get-SessionFragment 'static bool localPath(' 'static bool localFolder(').Replace('static bool localPath(', 'static constexpr bool localPath(')
 $folderCommand = (Get-SessionFragment 'struct FolderCommand {' 'static std::wstring explorerFile(').Replace('static FolderCommand folderCommand(', 'static constexpr FolderCommand folderCommand(')
+$sharedLoop = (Get-SessionFragment '    static DWORD WINAPI watchDesktop(void*)' '    static DWORD WINAPI watch(void*)').Replace('static DWORD WINAPI', 'constexpr DWORD')
+$frameOwner = (Get-SessionFragment '    static bool ours(HWND frame)' '    static void CALLBACK notify(HWINEVENTHOOK').Replace('static bool ours', 'constexpr bool ours')
 $folderTitle = (Get-SessionFragment 'static std::wstring folderTitle(' 'struct TabPicker :').Replace('static std::wstring folderTitle(', 'static constexpr std::wstring folderTitle(')
 $spaceTypes = (Get-SessionFragment 'static constexpr size_t maxTitle' 'static bool missingFile(').Replace('static std::wstring', 'static constexpr std::wstring').Replace('static PCWSTR', 'static constexpr PCWSTR').Replace('static SpaceList', 'static constexpr SpaceList')
 $spaceLegacy = Get-SessionFragment 'static constexpr PCWSTR legacySpaces' 'static std::wstring workspaceFile('
@@ -158,6 +160,60 @@ static_assert(!portablePath(L"\\\\?\\C:\\Users"));
 static_assert(!portablePath(L"relative"));
 }
 $folderCommand
+// Each ASTER seat resolves its own desktop. A normal link or a running
+// Explorer client must never be treated as the desktop of another process.
+static_assert(folderHost(261,261,false,1)==FolderHost::Desktop);
+static_assert(folderHost(261,261,false,2)==FolderHost::Desktop);
+static_assert(folderHost(261,261,true,3)==FolderHost::Desktop);
+static_assert(folderHost(0,261,false,1)==FolderHost::Desktop);
+static_assert(folderHost(0,261,false,2)==FolderHost::None);
+static_assert(folderHost(261,679,true,3)==FolderHost::Separate);
+static_assert(folderHost(0,679,true,3)==FolderHost::Separate);
+static_assert(folderHost(261,679,false,1)==FolderHost::None);
+static_assert(folderHost(261,679,false,2)==FolderHost::None);
+static_assert(folderHost(261,679,false,3)==FolderHost::None);
+// Run the real polling loop against a synthetic desktop. No live Explorer
+// session is needed. One folder is opened and then closed while the other
+// process's folder stays open throughout.
+namespace shared_test {
+struct Window { DWORD pid; bool folder; };
+using HWND=Window*;
+struct TabMenu { constexpr void detach() {} };
+struct DirectLinks { static constexpr PCWSTR name=L"tool"; };
+struct Fixture {
+    Window desktop{2,false}, foreign{1,true}, folder{2,true}, tool{3,false};
+    HWND HWND_MESSAGE=&tool;
+    int tick=0, updates=0, stop=0, WAIT_TIMEOUT=1;
+    bool trusted=true;
+    constexpr HWND GetShellWindow() {return tick ? &desktop : nullptr;}
+    constexpr DWORD GetCurrentProcessId() {return 2;}
+    constexpr DWORD GetWindowThreadProcessId(HWND h,DWORD* p) {*p=h->pid;return 1;}
+    constexpr bool hasClass(HWND h,PCWSTR) {return h->folder;}
+    constexpr HWND FindWindowExW(HWND parent,HWND after,PCWSTR,PCWSTR) {
+        if (parent==HWND_MESSAGE) return tick==2 ? nullptr : &tool;
+        if (!after) return &foreign;
+        if (after==&foreign && tick>=2 && tick<=3) return &folder;
+        return nullptr;
+    }
+    constexpr bool toolPeer(HWND h) {return trusted && h==&tool;}
+    constexpr void updateControls(TabMenu&,HWND) {updates|=1<<tick;}
+    constexpr int WaitForSingleObject(int,int) {return ++tick<5 ? WAIT_TIMEOUT : 0;}
+    $frameOwner
+    $sharedLoop
+};
+constexpr bool verify() {
+    Fixture f;
+    f.watchDesktop(nullptr);
+    if (f.updates!=(1<<3)) return false;
+    Fixture wrong; wrong.desktop.pid=1;
+    wrong.watchDesktop(nullptr);
+    if (wrong.updates || wrong.tick!=1) return false;
+    Fixture blocked; blocked.trusted=false;
+    blocked.watchDesktop(nullptr);
+    return !blocked.updates;
+}
+static_assert(verify());
+}
 constexpr FolderCommand request(PCWSTR arg, PCWSTR extra = nullptr) {
     PCWSTR args[]{L"explorer.exe",arg,extra};
     return folderCommand(extra ? 3 : 2, args);
