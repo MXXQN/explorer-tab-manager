@@ -131,6 +131,35 @@ static bool testPins() {
     return missing==Locations{paths[1]} && slot==0;
 }
 
+static bool testPinRequests() {
+    PCWSTR key=L"Software\\ExplorerTabManagerTests\\{CC284BBB-5028-46F9-98B6-553F36D05053}";
+    Session s(L"menu-test.bin",false,key);
+    HWND a=reinterpret_cast<HWND>(1), b=reinterpret_cast<HWND>(2);
+    HWND c=reinterpret_cast<HWND>(3), gone=reinterpret_cast<HWND>(4);
+    s.strip={a,b,c};
+    s.snapshot={L"C:\\Music",L"C:\\Photos",L"C:\\Music"};
+    s.activeIndex=1;
+    auto apply=[&](HWND tab,PinChange change) {
+        return changePin(s,s.strip,s.snapshot,tab,change);
+    };
+    if (!apply(c,PinChange::Pin) || s.pinnedHandles!=std::vector<HWND>{c} ||
+        s.pins!=Locations{s.snapshot[2]} || s.activeIndex!=1) return false;
+    if (apply(c,PinChange::Pin) || apply(a,PinChange::Unpin) ||
+        apply(gone,PinChange::Pin) || apply(nullptr,PinChange::Unpin)) return false;
+    if (!apply(a,PinChange::Pin) || s.pinnedHandles!=std::vector<HWND>{c,a}) return false;
+    std::swap(s.strip[0],s.strip[2]);
+    if (!apply(c,PinChange::Unpin) || s.pinnedHandles!=std::vector<HWND>{a} ||
+        apply(c,PinChange::Unpin) || s.strip[s.activeIndex]!=b) return false;
+    Session loaded(s.filePath,false,key);
+    if (loaded.pins!=Locations{s.snapshot[2]}) return false;
+    // A stale entry must not pin the tab that took over the same visual index.
+    s.strip[2]=gone;
+    if (apply(a,PinChange::Unpin) || apply(a,PinChange::Pin)) return false;
+    s.strip[2]=a;
+    if (!apply(a,PinChange::Toggle) || !s.pins.empty() || !s.pinnedHandles.empty()) return false;
+    return Session(s.filePath,false,key).pins.empty();
+}
+
 int main(){
     static_assert(!supportsNativeStrip(0) && !supportsNativeStrip(26100) && !supportsNativeStrip(26200) && supportsNativeStrip(26300));
     REQUIRE(testPins());
@@ -139,6 +168,8 @@ int main(){
     const std::wstring file=L"sample.bin";
     PCWSTR testKey=L"Software\\ExplorerTabManagerTests\\{2B8BFC93-7206-44BA-BD15-E2622AF0FDC3}";
     keepHistory=true; autoSave=true; tabShortcuts=true; useWorkspaces=true; openFoldersInTabs=true;
+    REQUIRE(testPinRequests());
+    std::puts("Background pin/unpin, duplicate tabs, stale commands, reordering and pin persistence passed");
     DWORD active=0;
     Locations paths={L"C:\\Samples\\Photos",L"C:\\Samples\\Documents",
                      L"C:\\Samples\\Photos",L"C:\\Samples\\Media"};

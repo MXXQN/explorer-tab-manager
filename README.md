@@ -10,7 +10,8 @@ loads first and the other tabs follow in the background.
 
 1. Press **Ctrl+Shift+A** to search your open tabs. Click a result to
    switch folders. The panel stays open so you can switch again.
-2. Press **Ctrl+Shift+P** to pin or unpin the current folder.
+2. Right-click a tab in Explorer and choose **Pin tab** or **Unpin tab**.
+   You can also press **Ctrl+Shift+P** for the current tab.
 3. Press **Ctrl+Shift+Space** and choose **Create with current tabs**.
    Name your workspace. Keep several projects open in separate windows.
    The last workspace you close comes back next time.
@@ -56,8 +57,9 @@ routers before enabling this mod, including
 The two mods store sessions separately.
 
 On compatible x64 systems, use the Workspaces button on the left and
-the Tab manager button next to **+**. You can hide either button or the
-pin icon. Visual pins stay on the left and resist accidental closing.
+the Tab manager button next to **+**. You can pin a background tab
+without switching to it, even if both buttons and the pin icon are hidden.
+Pinned tabs stay on the left and resist accidental closing.
 These controls require a compatible Explorer process and matching symbols.
 Native tab strip integration is disabled on builds below 26300.
 You can still use keyboard shortcuts and save pinned folders.
@@ -103,6 +105,9 @@ $compiler = Join-Path $env:ProgramFiles 'Windhawk\Compiler\bin\clang++.exe'
 ```
 
 If you installed Windhawk elsewhere, set `$compiler` to the path of its C++ compiler.
+
+On x64 Windows 11 with Windows App Runtime 1.8, run `.\tests\tab-pin-menu.ps1 -Compiler $compiler`
+to test the menu in an isolated WinUI window. This test does not use your Explorer tabs.
 
 ## License
 
