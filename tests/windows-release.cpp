@@ -98,8 +98,7 @@ static bool inspect(PickerPanel& p, const char* preview, int column = 0, int foo
 }
 
 static bool testPins() {
-    PCWSTR key=L"Software\\ExplorerTabManagerTests\\{D2E124C2-F044-4027-9E42-4F4C9116DABF}";
-    Session state(L"",false,key);
+    Session state(L"",false);
     HWND a=reinterpret_cast<HWND>(1), b=reinterpret_cast<HWND>(2);
     HWND c=reinterpret_cast<HWND>(3), d=reinterpret_cast<HWND>(4);
     std::vector<HWND> tabs={a,b,c,d};
@@ -132,8 +131,7 @@ static bool testPins() {
 }
 
 static bool testPinRequests() {
-    PCWSTR key=L"Software\\ExplorerTabManagerTests\\{CC284BBB-5028-46F9-98B6-553F36D05053}";
-    Session s(L"menu-test.bin",false,key);
+    Session s(L"menu-test.bin",false);
     HWND a=reinterpret_cast<HWND>(1), b=reinterpret_cast<HWND>(2);
     HWND c=reinterpret_cast<HWND>(3), gone=reinterpret_cast<HWND>(4);
     s.strip={a,b,c};
@@ -150,14 +148,14 @@ static bool testPinRequests() {
     std::swap(s.strip[0],s.strip[2]);
     if (!apply(c,PinChange::Unpin) || s.pinnedHandles!=std::vector<HWND>{a} ||
         apply(c,PinChange::Unpin) || s.strip[s.activeIndex]!=b) return false;
-    Session loaded(s.filePath,false,key);
+    Session loaded(s.filePath,false);
     if (loaded.pins!=Locations{s.snapshot[2]}) return false;
     // A stale entry must not pin the tab that took over the same visual index.
     s.strip[2]=gone;
     if (apply(a,PinChange::Unpin) || apply(a,PinChange::Pin)) return false;
     s.strip[2]=a;
     if (!apply(a,PinChange::Toggle) || !s.pins.empty() || !s.pinnedHandles.empty()) return false;
-    return Session(s.filePath,false,key).pins.empty();
+    return Session(s.filePath,false).pins.empty();
 }
 
 int main(){
@@ -166,26 +164,25 @@ int main(){
     std::puts("Pin identity, duplicate folders, navigation, restart and workspace order passed");
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const std::wstring file=L"sample.bin";
-    PCWSTR testKey=L"Software\\ExplorerTabManagerTests\\{2B8BFC93-7206-44BA-BD15-E2622AF0FDC3}";
     keepHistory=true; autoSave=true; tabShortcuts=true; useWorkspaces=true; openFoldersInTabs=true;
     REQUIRE(testPinRequests());
     std::puts("Background pin/unpin, duplicate tabs, stale commands, reordering and pin persistence passed");
     DWORD active=0;
     Locations paths={L"C:\\Samples\\Photos",L"C:\\Samples\\Documents",
                      L"C:\\Samples\\Photos",L"C:\\Samples\\Media"};
-    Session upgrade(file,true,testKey);
+    Session upgrade(file,true);
     REQUIRE(upgrade.pending==paths && upgrade.savedIndex==2);
-    std::puts("0.3.0 DPAPI fixture: duplicate, order and active slot preserved");
+    std::puts("ETM1 DPAPI fixture: duplicate, order and active slot preserved");
     for(int n=0;n<100;++n) {
         auto expected=paths;
         for(int i=0;i<6+n%21;++i) expected.push_back(L"C:\\Samples\\Folder "+std::to_wstring(i));
         auto slot=static_cast<DWORD>((n*7)%expected.size());
-        Session closing(file,false,testKey);
+        Session closing(file,false);
         closing.snapshot=expected;
         closing.activeIndex=slot;
         closing.closeWindow();
         REQUIRE(!sessionWriteFailed);
-        Session reopening(file,true,testKey);
+        Session reopening(file,true);
         REQUIRE(reopening.pending==expected && reopening.savedIndex==slot);
         REQUIRE(loadSession(file.c_str(),active)==expected && active==slot);
     }
@@ -194,7 +191,7 @@ int main(){
     REQUIRE(!fallback.empty());
     BYTE fragment[]={0x10,0x20};
     REQUIRE(atomicWrite(file.c_str(),fragment,2));
-    Session recovery(file,true,testKey);
+    Session recovery(file,true);
     REQUIRE(recovery.pending==fallback && recovery.savedIndex==active);
     REQUIRE(persistSession(file,paths,0));
     REQUIRE(!persistSession(file,{},0) && sessionWriteFailed);
@@ -204,7 +201,7 @@ int main(){
     REQUIRE(writeSpaces(file,{{0,L"Main"},{1,L"Design"},{2,L"Research"}},0));
     REQUIRE(verifiedWrite(workspaceFile(file,1),{L"C:\\Samples\\Design",L"C:\\Samples\\Assets"},0));
     REQUIRE(verifiedWrite(workspaceFile(file,2),{L"C:\\Samples\\Papers"},0));
-    Session design(file,false,testKey);
+    Session design(file,false);
     design.workspace=1;
     Locations drawings={L"C:\\Samples\\Design",L"C:\\Samples\\Assets"};
     REQUIRE(recovery.saveCurrent(paths,2) && design.saveCurrent(drawings,1));
@@ -215,11 +212,11 @@ int main(){
     REQUIRE(design.saveCurrent(drawings,1));
     // Simulate a restart before the global mirror receives the new startup workspace.
     REQUIRE(writeSpaces(file,{{1,L"Design"}},1));
-    Session isolated(file,true,testKey);
+    Session isolated(file,true);
     REQUIRE(isolated.workspace==1 && isolated.pending==drawings && isolated.savedIndex==1);
     useWorkspaces=false;
     REQUIRE(isolated.saveCurrent(drawings,0));
-    Session disabled(file,true,testKey);
+    Session disabled(file,true);
     REQUIRE(disabled.pending==drawings && !disabled.savedIndex);
     useWorkspaces=true;
     REQUIRE(writeSpaces(file,{{0,L"Main"},{1,L"Design"},{2,L"Research"}},0));
@@ -247,7 +244,7 @@ int main(){
         auto& first=n%2 ? design : recovery;
         REQUIRE(first.saveCurrent(n%2 ? drawings : paths,n%2 ? 1 : 2));
         REQUIRE(last.saveCurrent(n%2 ? paths : drawings,n%2 ? 2 : 1,true));
-        Session opened(file,true,testKey);
+        Session opened(file,true);
         REQUIRE(opened.workspace==last.workspace && opened.pending==(n%2 ? paths : drawings));
         REQUIRE(opened.savedIndex==(n%2 ? 2 : 1));
         REQUIRE(loadSession(workspaceFile(file,0).c_str(),active)==paths && active==2);
@@ -258,12 +255,12 @@ int main(){
     // between two scans. The latest destroy event decides which file returns.
     for (int n=0;n<8;++n) {
         recentLog.open(file);
-        Session original(file,false,testKey);
+        Session original(file,false);
         original.workspace=0;
         original.snapshot=paths;
         original.activeIndex=2;
         original.lastFrame=reinterpret_cast<HWND>(101);
-        Session other(file,false,testKey);
+        Session other(file,false);
         other.workspace=1;
         other.snapshot=drawings;
         other.activeIndex=1;
@@ -301,7 +298,7 @@ int main(){
         recentLog.open(file);
         REQUIRE(recentLog.items.size()==2 && recentLog.items.back().slot==(n%2 ? 2 : 1));
         REQUIRE(recentLog.clear(0,localDay()));
-        Session resumed(file,true,testKey);
+        Session resumed(file,true);
         REQUIRE(resumed.workspace==(n%2?0:1) && resumed.pending==(n%2 ? paths : drawings));
         REQUIRE(resumed.savedIndex==(n%2?2:1));
     }
@@ -333,23 +330,10 @@ int main(){
     REQUIRE(!allowedKey(KManager,chord(MOD_CONTROL,VK_F4)));
     REQUIRE(!allowedKey(KReopen,chord(MOD_CONTROL,'W')) && allowedKey(KRename,VK_F2));
     REQUIRE(p1.encode().find(L"showWorkspaceBackground")==std::wstring::npos);
-    // Generate all three previous headers independently of the current one.
-    auto oldV2=p1.encode();
-    REQUIRE(oldV2.starts_with(L"Explorer Tab Manager Settings 2\r\n"));
-    oldV2.replace(0,ARRAYSIZE(L"Explorer Tab Manager")-1,L"Explorer Tab Memory");
-    REQUIRE(p2.decode(oldV2) && p2.encode()==p1.encode());
-    for (auto flag:{L"0",L"1",L"x"}) {
-        auto v3=oldV2;
-        v3.replace(v3.find(L"Settings 2"),10,L"Settings 3");
-        v3.insert(v3.find(L"showTabManagerButton="),std::wstring(L"showWorkspaceBackground=")+flag+L"\r\n");
-        p2.read();
-        REQUIRE(p2.decode(v3)==(*flag!=L'x'));
-        if (*flag!=L'x') REQUIRE(p2.encode()==p1.encode());
-    }
-    auto legacy=oldV2;
-    legacy.replace(legacy.find(L"Settings 2"),10,L"Settings 1");
-    legacy.erase(legacy.find(L"key.manager="),legacy.find(L"excludedFolders=")-legacy.find(L"key.manager="));
-    REQUIRE(p2.decode(legacy) && p2.keys==defaultKeys());
+    auto exported=p1.encode();
+    REQUIRE(p2.decode(exported) && p2.encode()==exported);
+    exported.replace(0,ARRAYSIZE(L"Explorer Tab Manager")-1,L"Explorer Tab Memory");
+    REQUIRE(!p2.decode(exported) && p2.encode()==p1.encode());
     p1.keys[KReopen]=chord(MOD_CONTROL|MOD_SHIFT,'J');
     p1.keys[KSpaces]=0;
     REQUIRE(p1.save());
@@ -374,7 +358,7 @@ int main(){
     REQUIRE(allowedKey(KSearch,p1.keys[KReopen]) && keyConflict(p1.keys,KSearch,p1.keys[KReopen])==-1);
     p1.read(true); REQUIRE(p1.save());loadTabSetting();
     REQUIRE(bindings()==defaultKeys());
-    std::puts("Shortcut persistence, legacy import, disabled actions and conflicts passed");
+    std::puts("Shortcut persistence, settings import, disabled actions and conflicts passed");
     std::puts("Encrypted closed tabs and windows, date boundaries and settings transfer passed");
     IdleRing stale{};
     REQUIRE(!stale.quiet(100,true,true) && !stale.quiet(1499,true,true));

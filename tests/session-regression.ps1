@@ -21,7 +21,7 @@ $plan = (Get-SessionFragment 'struct RestorePlan {' 'static void disableTransiti
 $append = (Get-SessionFragment 'static bool appendForegroundTab(' 'static void selectTabByIndex(').Replace('static bool appendForegroundTab(', 'constexpr bool appendForegroundTab(')
 $background = (Get-SessionFragment 'static bool appendTab(' 'static ComPtr<IShellFolderViewDual> folderView(').Replace('static bool appendTab(', 'constexpr bool appendTab(')
 $drop = Get-SessionFragment 'static constexpr bool largeDrop(' 'static bool archiveSession('
-$persist = (Get-SessionFragment 'static bool persistSession(' 'static Locations loadLegacySession(').Replace('static bool persistSession(', 'constexpr bool persistSession(')
+$persist = (Get-SessionFragment 'static bool persistSession(' 'static bool isLandingPage(').Replace('static bool persistSession(', 'constexpr bool persistSession(')
 $rules = (Get-SessionFragment 'static bool isFolderPath(' 'static bool excludedFolder(').Replace('static bool ', 'static constexpr bool ')
 $portable = (Get-SessionFragment 'struct PortableSpace {' 'static bool savePortable(').Replace('static bool portablePath(', 'constexpr bool portablePath(').Replace('static PortableSpace parsePortable(', 'constexpr PortableSpace parsePortable(')
 $gaps = (Get-SessionFragment 'static std::vector<bool> recoveryGaps(' 'struct Choice {').Replace('static std::vector<bool>', 'constexpr std::vector<bool>')
@@ -34,7 +34,6 @@ $sharedLoop = (Get-SessionFragment '    static DWORD WINAPI watchDesktop(void*)'
 $frameOwner = (Get-SessionFragment '    static bool ours(HWND frame)' '    static void CALLBACK notify(HWINEVENTHOOK').Replace('static bool ours', 'constexpr bool ours')
 $folderTitle = (Get-SessionFragment 'static std::wstring folderTitle(' 'struct TabPicker :').Replace('static std::wstring folderTitle(', 'static constexpr std::wstring folderTitle(')
 $spaceTypes = (Get-SessionFragment 'static constexpr size_t maxTitle' 'static bool missingFile(').Replace('static std::wstring', 'static constexpr std::wstring').Replace('static PCWSTR', 'static constexpr PCWSTR').Replace('static SpaceList', 'static constexpr SpaceList')
-$spaceLegacy = Get-SessionFragment 'static constexpr PCWSTR legacySpaces' 'static std::wstring workspaceFile('
 $spaceLoad = (Get-SessionFragment 'static SpaceList readSpaces(' 'static unsigned readWorkspace(').Replace('static SpaceList','constexpr SpaceList')
 $spaceWrite = (Get-SessionFragment 'static bool writeSpaces(' 'static unsigned nextSpace(').Replace('static bool writeSpaces','constexpr bool writeSpaces').Replace('std::to_wstring','decimal')
 @"
@@ -74,17 +73,12 @@ constexpr std::wstring decimal(unsigned n){
     return out;
 }
 $spaceTypes
-$spaceLegacy
 struct Store {
     Locations metadata;
     DWORD selected=0;
-    bool oldVideo=false;
-    constexpr std::wstring workspaceFile(const std::wstring&,unsigned id) {
-        return id==1 ? L"video" : L"unused";
-    }
     constexpr Locations loadSession(PCWSTR,DWORD& slot){ slot=selected;return metadata; }
     constexpr bool missingFile(const std::wstring& file) {
-        return file==L"saved.workspace" ? metadata.empty() : !(oldVideo && file==L"video");
+        return file==L"saved.workspace" && metadata.empty();
     }
     constexpr bool verifiedWrite(const std::wstring& file,const Locations& records,DWORD slot) {
         if(file!=L"saved.workspace")return false;
@@ -93,14 +87,14 @@ struct Store {
 $spaceLoad
 $spaceWrite
 };
-constexpr bool migrateAndRename(){
+constexpr bool createAndRename(){
     Store s;
     unsigned active=99;
     auto first=s.readSpaces(L"saved",active);
     if(active!=0 || first.size()!=1 || first[0].title!=L"Main")return false;
-    s.metadata={L"Personal"};s.oldVideo=true;
-    auto old=s.readSpaces(L"saved",active);
-    if(active!=4 || old.size()!=3 || old[1].title!=L"Video" || old[2].id!=4)return false;
+    s.metadata={L"Personal"};
+    if(!s.readSpaces(L"saved",active).empty())return false;
+    SpaceList old={{0,L"Main"},{1,L"Video"},{4,L"Personal"}};
     old[2].title=L"\u0414\u043E\u043C";
     old.erase(old.begin()+1);
     if(!s.writeSpaces(L"saved",old,4))return false;
@@ -108,7 +102,7 @@ constexpr bool migrateAndRename(){
     return active==4 && renamed.size()==2 && renamed[1].title==old[1].title &&
            renamed[1].id==4 && !s.writeSpaces(L"saved",renamed,1);
 }
-static_assert(migrateAndRename());
+static_assert(createAndRename());
 static_assert(trimTitle(L"  \tone two  ")==L"one two");
 static_assert(trimTitle(L"  \t  ").empty());
 static_assert(titleError({{3,L"One"}},L"One",4)!=nullptr);
@@ -142,18 +136,18 @@ static_assert(recoveryGaps({L"Home",L"Home"},{L"Home",L"B",L"Home"})==
 namespace workspace_test {
 $portable
 constexpr bool validPortable(){
-    auto data=parsePortable(L"Explorer Tab Memory Saver 1\r\n\u041c\u043e\u043d\u0442\u0430\u0436\r\n2\r\nC:\\Images\r\nHome\r\nC:\\Images\r\n");
+    auto data=parsePortable(L"Explorer Tab Manager 1\r\n\u041c\u043e\u043d\u0442\u0430\u0436\r\n2\r\nC:\\Images\r\nHome\r\nC:\\Images\r\n");
     return data.title==L"\u041c\u043e\u043d\u0442\u0430\u0436" && data.slot==1 &&
         data.paths==Locations{L"C:\\Images",L"Home",L"C:\\Images"};
 }
 static_assert(validPortable());
 static_assert(parsePortable(L"Explorer Tab Manager 1\nFilm\n1\nC:\\Video").paths.size()==1);
-static_assert(parsePortable(L"Explorer Tab Memory Saver 1\nVideo\n1\n\\\\host\\share").paths.size()==1);
-static_assert(parsePortable(L"Explorer Tab Memory Saver 1\nVideo\n0\nC:\\").paths.empty());
-static_assert(parsePortable(L"Explorer Tab Memory Saver 1\nVideo\n2\nC:\\").paths.empty());
+static_assert(parsePortable(L"Explorer Tab Manager 1\nVideo\n1\n\\\\host\\share").paths.size()==1);
+static_assert(parsePortable(L"Explorer Tab Manager 1\nVideo\n0\nC:\\").paths.empty());
+static_assert(parsePortable(L"Explorer Tab Manager 1\nVideo\n2\nC:\\").paths.empty());
 static_assert(parsePortable(L"Explorer Tab Memory Saver 2\nVideo\n1\nC:\\").paths.empty());
-static_assert(parsePortable(L"Explorer Tab Memory Saver 1\n\n1\nC:\\").paths.empty());
-static_assert(parsePortable(L"Explorer Tab Memory Saver 1\nNew\n1\nshell:AppsFolder").paths.empty());
+static_assert(parsePortable(L"Explorer Tab Manager 1\n\n1\nC:\\").paths.empty());
+static_assert(parsePortable(L"Explorer Tab Manager 1\nNew\n1\nshell:AppsFolder").paths.empty());
 static_assert(!portablePath(L"C:\\test\\..\\folder"));
 static_assert(!portablePath(L"\\\\.\\pipe\\name"));
 static_assert(!portablePath(L"\\\\?\\C:\\Users"));
@@ -434,7 +428,6 @@ $session
     constexpr HWND activeTab(int){return fake.back().handle;}
     constexpr bool activateTab(int,int,size_t,size_t){return true;}
     constexpr void persistSession(const std::wstring& path,const Locations& folders,DWORD){if(path==L"saved")disk=folders;}
-    constexpr void clearMatchingLegacySession(PCWSTR,const Locations&,DWORD){}
     bool resumed=false;
     constexpr bool restore(IShellWindows*,HWND,const Locations&,DWORD,std::vector<Tab>,const std::vector<TabHistory>&,bool append,std::vector<HWND>& order,bool resume,HWND& shown){
         if ((calls>0)!=append)throw 1;
