@@ -1,10 +1,25 @@
 # Explorer Tab Manager
 
+[♡ Sponsor on Ko-fi](https://ko-fi.com/mxxqn)
+
 Open a folder link twice and Explorer takes you back to the same tab.
 It stays where you left it. When you reopen Explorer, your active folder
 loads first and the other tabs follow in the background.
 
-![Tab manager showing four sample folders](https://raw.githubusercontent.com/MXXQN/explorer-tab-manager/c3df904d48b38d0e9c5fa2c78600734fb1747ed3/screenshots/tab-manager.png)
+## Demo
+
+[![Explorer Tab Manager restoring tabs, reopening closed folders and switching workspaces](screenshots/explorer-tab-manager.gif)](https://raw.githubusercontent.com/MXXQN/explorer-tab-manager/main/screenshots/explorer-tab-manager.mp4)
+
+[Watch the 52-second video (MP4)](https://raw.githubusercontent.com/MXXQN/explorer-tab-manager/main/screenshots/explorer-tab-manager.mp4)
+
+The demo previews version 1.0.2. Workspace colors, custom icons and the option to show the workspace name are coming in that release.
+
+<details>
+<summary>View a still screenshot of Tab Manager</summary>
+
+![Tab manager showing four sample folders](screenshots/tab-manager.png)
+
+</details>
 
 ## Try it
 
