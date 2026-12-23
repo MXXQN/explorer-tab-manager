@@ -1,6 +1,6 @@
 # Explorer Tab Manager
 
-[♡ Sponsor on Ko-fi](https://ko-fi.com/mxxqn)
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mxxqn)
 
 Open a folder link twice and Explorer takes you back to the same tab.
 It stays where you left it. When you reopen Explorer, your active folder
