@@ -1,63 +1,55 @@
 # Explorer Tab Manager
 
-File Explorer finally remembers your tabs. Close it, restart your PC, come back tomorrow. The folder you were using opens first, and the rest of your tabs load in the background.
+Close File Explorer with a dozen tabs open. Next time, you’re back in the folder you were using, with the rest of your tabs in the same window.
 
-Keep work and personal folders in separate workspaces. Give each one its own color and icon, pin the tabs you use most, and switch between them with the mouse wheel.
-
-It all works inside Windows File Explorer with Windhawk. No extra app to install.
+Keep a separate workspace for each project, pin the folders you use every day and switch tabs with the mouse wheel.
 
 [![Explorer Tab Manager restoring tabs, reopening closed folders and switching workspaces](screenshots/explorer-tab-manager.gif)](https://raw.githubusercontent.com/MXXQN/explorer-tab-manager/main/screenshots/explorer-tab-manager.mp4)
 
 [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mxxqn)
 
+## Installation and requirements
+
+[Install Explorer Tab Manager from the Windhawk catalog](https://windhawk.net/mods/explorer-tab-manager). Open File Explorer and press **Ctrl+Shift+A** to get started.
+
+You’ll need **Windows 11 with native Explorer tabs** and **Windhawk**. No extra app needed.
+
+- The buttons on the tab bar and pin icons require a compatible x64 build (26300 or later) and matching Explorer symbols. On earlier builds, use the keyboard shortcuts.
+- Disable other mods that restore tabs or redirect folder links, including [Explorer Tab Memory Saver](https://windhawk.net/mods/explorer-tab-memory). Saver and Manager keep separate sessions.
+
+## Performance
+
+Explorer opens your active folder first and loads the other tabs in the background.
+
+Prefer to open fewer folders at startup? Turn on **Load tabs on demand** in **Tab Manager → Settings**. Only your active tab and pins open right away. Under **On demand**, open individual folders, load them all or retry a disconnected drive.
+
 ## Features
 
-- **Load tabs on demand.** Have 20 tabs open but only need two right now? Turn on **Load tabs on demand** in **Tab Manager → Settings**. Explorer starts with your active tab and pinned folders. Open **On demand** to bring back one folder at a time, load them all, or retry a disconnected drive.
-- **Reuse open tabs.** Reopen a folder that's already open and Explorer switches to its tab without moving it.
-- **Workspaces.** Keep each project in its own window. Start with Home and your pinned tabs or copy the tabs you have open. You can rename, export and import workspaces.
-- **Tab Manager.** Press **Ctrl+Shift+A** to find a tab by name or path. The panel stays open while you switch. Right-click a tab to pin it, close it, open a separate window or create a desktop shortcut.
-- **Pinned tabs.** Right-click a tab or press **Ctrl+Shift+P** to keep it on the left and protect it from accidental clicks.
-- **Recently closed.** Press **Ctrl+Shift+T** to reopen a tab or window. The last 200 entries survive restarts. Clear today's history, the last 7 or 30 days, or everything.
-- **Recovery.** Preview up to five saved sessions and restore just the missing folders. A separate emergency copy is also available.
-- **Navigation.** Go back within a tab, keep your selection and scroll position, or press **Ctrl+Alt+N** to open a folder separately.
-- **Mouse and keyboard.** Turn on wheel switching, double-click to close or Ctrl+Tab to jump between your two most recent tabs. Change, clear or reset shortcuts in Tab Manager.
+- **Folder links.** Open links in the same window. If the folder is already open, Explorer switches to its tab without moving it. You can exclude specific folders.
+- **Workspaces.** Keep several projects open side by side. Start with Home and your pins or copy your current tabs. The last workspace you close comes back next time.
+- **Tab Manager.** Search by folder name or path. Right-click a result to pin it, close it, open it separately or create a desktop shortcut.
+- **Pinned tabs.** Press **Ctrl+Shift+P** to keep a tab on the left and protect it from accidental closure.
+- **Recently closed.** Press **Ctrl+Shift+T** to reopen a tab or window. Browse up to 200 entries, even after a restart.
+- **Recovery.** Choose from up to five saved sessions and restore only the missing folders.
+- **Navigation.** Go back within a tab and remember your selection and scroll position.
 
-## Settings and shortcuts
+## Personalization
 
-Windhawk sets the defaults for all users. Changes in Tab manager apply
-only to your Windows account and take priority over those defaults.
-Use Reset in Tab manager to go back to the Windhawk defaults.
+**Workspace themes (1.0.2).** Right-click the workspace button and choose **Edit workspace**. Pick a color, choose from over 3,000 icons and decide whether to show the name. See the changes on the tab bar before you save.
 
-Create desktop shortcut saves a normal Windows folder shortcut. It stays
-on your desktop and opens the folder even if you remove this mod.
+**Mouse and keyboard.** Enable wheel switching, double-click to close or **Ctrl+Tab** to alternate between your two most recent tabs. Change or clear shortcuts in **Tab Manager → Keyboard shortcuts**.
 
-## Compatibility
+Your settings apply to your Windows account. Use **Reset** to return to the Windhawk defaults.
 
-Requires Windows 11 File Explorer with native tabs and Windhawk.
-No companion app is required. Disable other session savers and window
-routers before enabling this mod, including
-[Explorer Tab Memory Saver](https://windhawk.net/mods/explorer-tab-memory).
-The two mods store sessions separately.
+## Privacy
 
-On compatible x64 systems, use the Workspaces button on the left and
-the Tab manager button next to **+**. You can pin a background tab
-without switching to it, even if both buttons and the pin icon are hidden.
-Pinned tabs stay on the left and resist accidental closing.
-These controls require a compatible Explorer process and matching symbols.
-Native tab strip integration is disabled on builds below 26300.
-You can still use keyboard shortcuts and save pinned folders.
+Sessions and tab history stay on your PC, encrypted for your Windows account. The mod requires no sign-up or cloud storage.
 
-Some links briefly show a new window. Shortcuts that only bring Explorer
-to the front may not report a destination. Windows can report a different
-tab order after you drag tabs.
+Exported workspaces (`.etmw`), settings (`.etms`) and desktop shortcuts can reveal folder paths. Check them before sharing.
 
-Sessions are stored locally per Windows account. Exported workspaces
-(`.etmw`), settings (`.etms`) and desktop shortcuts can contain readable
-paths. Only open workspaces you trust.
+## Known limitations
 
-## Installation
-
-Use Windhawk to compile `explorer-tab-manager.wh.cpp` as a local mod or install it from the catalog once approved. Start with **Ctrl+Shift+A** in File Explorer.
+Some links briefly open a new window. Shortcuts that only bring Explorer to the front may not identify a folder. Windows can report a different tab order after you drag tabs.
 
 ## Default shortcuts
 
