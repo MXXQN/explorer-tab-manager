@@ -1,7 +1,5 @@
 # Explorer Tab Manager
 
-[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mxxqn)
-
 File Explorer finally remembers your tabs. Close it, restart your PC, come back tomorrow. The folder you were using opens first, and the rest of your tabs load in the background.
 
 Keep work and personal folders in separate workspaces. Give each one its own color and icon, pin the tabs you use most, and switch between them with the mouse wheel.
@@ -10,15 +8,17 @@ It all works inside Windows File Explorer with Windhawk. No extra app to install
 
 [![Explorer Tab Manager restoring tabs, reopening closed folders and switching workspaces](screenshots/explorer-tab-manager.gif)](https://raw.githubusercontent.com/MXXQN/explorer-tab-manager/main/screenshots/explorer-tab-manager.mp4)
 
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mxxqn)
+
 ## Features
 
-- **Pick up where you left off.** Reopen a folder that's already open and Explorer switches to its tab without moving it.
+- **Load tabs on demand.** Have 20 tabs open but only need two right now? Turn on **Load tabs on demand** in **Tab Manager → Settings**. Explorer starts with your active tab and pinned folders. Open **On demand** to bring back one folder at a time, load them all, or retry a disconnected drive.
+- **Reuse open tabs.** Reopen a folder that's already open and Explorer switches to its tab without moving it.
 - **Workspaces.** Keep each project in its own window. Start with Home and your pinned tabs or copy the tabs you have open. You can rename, export and import workspaces.
 - **Tab Manager.** Press **Ctrl+Shift+A** to find a tab by name or path. The panel stays open while you switch. Right-click a tab to pin it, close it, open a separate window or create a desktop shortcut.
 - **Pinned tabs.** Right-click a tab or press **Ctrl+Shift+P** to keep it on the left and protect it from accidental clicks.
 - **Recently closed.** Press **Ctrl+Shift+T** to reopen a tab or window. The last 200 entries survive restarts. Clear today's history, the last 7 or 30 days, or everything.
 - **Recovery.** Preview up to five saved sessions and restore just the missing folders. A separate emergency copy is also available.
-- **Load on demand.** Open your active folder and pinned tabs first. Load the others when you need them or retry unavailable folders.
 - **Navigation.** Go back within a tab, keep your selection and scroll position, or press **Ctrl+Alt+N** to open a folder separately.
 - **Mouse and keyboard.** Turn on wheel switching, double-click to close or Ctrl+Tab to jump between your two most recent tabs. Change, clear or reset shortcuts in Tab Manager.
 
