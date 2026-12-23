@@ -15,7 +15,9 @@ Keep a separate workspace for each project, pin the folders you use every day an
 You’ll need **Windows 11 with native Explorer tabs** and **Windhawk**. No extra app needed.
 
 - The buttons on the tab bar and pin icons require a compatible x64 build (26300 or later) and matching Explorer symbols. On earlier builds, use the keyboard shortcuts.
-- Disable other mods that restore tabs or redirect folder links, including [Explorer Tab Memory Saver](https://windhawk.net/mods/explorer-tab-memory). Saver and Manager keep separate sessions.
+- Disable other mods that restore tabs or redirect folder links.
+
+**Just want your tabs back when you reopen Explorer?** Try my lighter mod, [Explorer Tab Memory Saver](https://windhawk.net/mods/explorer-tab-memory). It restores your tabs without adding any buttons. Use one mod at a time. Each keeps its own saved session.
 
 ## Performance
 
