@@ -64,17 +64,23 @@ static bool inspect(PickerPanel& p, const char* preview, int column = 0, int foo
     for (int attempt=0;bitmap && attempt<6;++attempt) {
         ok=PrintWindow(p.window,dc,PW_CLIENTONLY|PW_RENDERFULLCONTENT)!=FALSE;
         GdiFlush();
-        if (!ok || GetPixel(dc,p.px(column)+5,client.bottom/2)==p.bg) break;
+        // The old page can have the same size and background but a different
+        // footer. Retry the full check instead of sampling two matching pixels.
+        if (ok) {
+            for(int y=5;y<client.bottom-2;++y) {
+                if(abs(y-(client.bottom-p.px(footer?footer:column?52:IsWindowVisible(p.list)?96:56)))<3)continue;
+                auto base=static_cast<const BYTE*>(pixels)+4*(client.right*y+p.px(column)+5);
+                ok=RGB(base[2],base[1],base[0])==p.bg;
+                if(!ok) {
+                    if(attempt==5) std::printf("Unexpected pixel at y=%d of %ld, col=%d, background %lu actual %lu\n",y,client.bottom,column,p.bg,RGB(base[2],base[1],base[0]));
+                    break;
+                }
+            }
+        }
+        if(ok) break;
+        RedrawWindow(p.window,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_UPDATENOW);
         DwmFlush();
         Sleep(55);
-    }
-    if(ok) {
-        for(int y=5;y<client.bottom-2 && ok;++y) {
-            if(abs(y-(client.bottom-p.px(footer?footer:column?52:IsWindowVisible(p.list)?96:56)))<3)continue;
-            auto base=static_cast<const BYTE*>(pixels)+4*(client.right*y+p.px(column)+5);
-            ok=RGB(base[2],base[1],base[0])==p.bg;
-            if(!ok) std::printf("Unexpected pixel at y=%d of %ld, col=%d, background %lu actual %lu\n",y,client.bottom,column,p.bg,RGB(base[2],base[1],base[0]));
-        }
     }
     if (!ok && bitmap) {
         auto f=std::fopen("panel-failed.bmp","wb");
@@ -159,12 +165,135 @@ static bool testPinRequests() {
 }
 
 int main(){
+    {
+        RECT left{0,0,954,1032},right{954,0,1920,1032};
+        RECT b{-7,0,961,1039};
+        auto a=SplitLayout::outer(left,b,{0,0,960,1032});
+        auto c=SplitLayout::outer(right,{947,0,1927,1039},{960,0,1920,1032});
+        REQUIRE(a.right-7==c.left+7 && a.left==-7 && c.right==1927);
+        for(int d:{-351,-1,0,1,342}){
+            auto first=a,second=c;
+            first.right+=d;
+            REQUIRE(SplitLayout::follow(a,first,second,true));
+            REQUIRE(first.right-7==second.left+7 && second.right==c.right);
+            first=a;
+            REQUIRE(SplitLayout::follow(c,second,first,false));
+            REQUIRE(first.right==a.right+d && first.left==a.left);
+        }
+        auto moved=a;
+        OffsetRect(&moved,50,0);
+        REQUIRE(!SplitLayout::follow(a,moved,c,true));
+        auto negative=SplitLayout::outer({0,0,800,700},{-11,0,811,711},{-1921,-400,-961,632});
+        REQUIRE(negative.left==-1932 && negative.right==-950 && negative.bottom==643);
+        std::puts("Split: invisible edges, bidirectional resizing, detach and secondary monitor passed");
+    }
     static_assert(!supportsNativeStrip(0) && !supportsNativeStrip(26100) && !supportsNativeStrip(26200) && supportsNativeStrip(26300));
     REQUIRE(testPins());
     std::puts("Pin identity, duplicate folders, navigation, restart and workspace order passed");
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc=DefWindowProcW;
+        wc.hInstance=GetModuleHandleW(nullptr);
+        wc.lpszClassName=L"ETMFixtureFrame";
+        REQUIRE(RegisterClassW(&wc));
+        auto make=[&]{
+            auto h=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,wc.lpszClassName,L"",
+                WS_OVERLAPPEDWINDOW,-28000,-28000,640,500,nullptr,nullptr,wc.hInstance,nullptr);
+            ShowWindow(h,SW_SHOWNOACTIVATE);
+            return h;
+        };
+        auto l=make(),r=make();
+        CaptionTint tint;
+        tint.tintedFrame=l;
+        tint.appliedCaption=RGB(29,55,30);
+        tint.refreshTint(true);
+        int original=tint.oldBackdrop;
+        int mica=2;
+        COLORREF black=RGB(0,0,0);
+        for(int i=0;i<5;i++){
+            REQUIRE(SUCCEEDED(DwmSetWindowAttribute(l,tint.backdropAttribute,&mica,sizeof(mica))));
+            REQUIRE(SUCCEEDED(DwmSetWindowAttribute(l,DWMWA_CAPTION_COLOR,&black,sizeof(black))));
+            tint.refreshTint(false);
+            int mode{};
+            REQUIRE(SUCCEEDED(DwmGetWindowAttribute(l,tint.backdropAttribute,&mode,sizeof(mode))));
+            REQUIRE(mode==tint.solidBackdrop && (original<0 || original==tint.oldBackdrop));
+            COLORREF actual{};
+            if(SUCCEEDED(DwmGetWindowAttribute(l,DWMWA_CAPTION_COLOR,&actual,sizeof(actual))))
+                REQUIRE(actual==tint.appliedCaption);
+        }
+        std::puts("Caption: recovered from five DWM backdrop resets");
+        REQUIRE(l && r && SplitLayout::arrangeIn(l,r,{-28000,-28000,-26400,-27000}));
+        for(auto h:{l,r}){
+            SplitLayout::event(nullptr,EVENT_SYSTEM_MOVESIZESTART,h,0,0,0,0);
+            REQUIRE(SplitLayout::drag.moving==h && SplitLayout::drag.timer);
+            RECT b{};
+            REQUIRE(GetWindowRect(h,&b));
+            if(h==l) b.right+=170; else b.left-=250;
+            REQUIRE(SetWindowPos(h,nullptr,b.left,b.top,b.right-b.left,b.bottom-b.top,SWP_NOZORDER|SWP_NOACTIVATE));
+            SplitLayout::tick(nullptr,0,SplitLayout::drag.timer,0);
+            SplitLayout::event(nullptr,EVENT_SYSTEM_MOVESIZEEND,h,0,0,0,0);
+            DwmFlush();
+            RECT x{},y{};
+            REQUIRE(SUCCEEDED(DwmGetWindowAttribute(l,DWMWA_EXTENDED_FRAME_BOUNDS,&x,sizeof(x))));
+            REQUIRE(SUCCEEDED(DwmGetWindowAttribute(r,DWMWA_EXTENDED_FRAME_BOUNDS,&y,sizeof(y))));
+            REQUIRE(x.right==y.left && x.right==(h==l?-27030:-27280) && !SplitLayout::drag.timer);
+        }
+        wc.lpszClassName=L"ShellTabWindowClass";
+        REQUIRE(RegisterClassW(&wc));
+        auto child=CreateWindowExW(0,wc.lpszClassName,L"",WS_CHILD|WS_VISIBLE,0,0,100,100,r,
+                                   nullptr,wc.hInstance,nullptr);
+        REQUIRE(child && SetPropW(r,independentFrame,r));
+        tabShortcuts=useWorkspaces=showTabManagerButton=showWorkspacesButton=true;
+        Session live(L"detached-fixture.bin",false);
+        live.lastFrame=l;
+        live.pins={L"C:\\Samples"};
+        TabJournal log;
+        ViewMemory memory;
+        WorkspaceWindows fleet{{},live,log,memory};
+        fleet.attach(r,false);
+        fleet.attach(r,false);
+        REQUIRE(fleet.others.size()==1);
+        fleet.focus(r);
+        REQUIRE(live.lastFrame==r && live.workspace==separateSpace && live.pins.empty());
+        live.strip={child};
+        live.snapshot={L"C:\\Samples"};
+        syncPins(live);
+        REQUIRE((number(r,pinWanted)&6)==6 && (number(r,pinWanted)&pinMenuEnabled));
+        REQUIRE(changePin(live,live.strip,live.snapshot,child,PinChange::Pin));
+        live.snapshot[0]=L"C:\\Other";
+        syncPins(live);
+        live.closeWindow(true);
+        REQUIRE(missingFile(live.filePath) && missingFile(live.filePath+L".pins"));
+        fleet.focus(l);
+        REQUIRE(live.pins==Locations{L"C:\\Samples"});
+        std::puts("Separate window: manager and workspace controls, independent navigation and pin isolation passed");
+        DestroyWindow(l); DestroyWindow(r);
+        UnregisterClassW(wc.lpszClassName,wc.hInstance);
+        UnregisterClassW(L"ETMFixtureFrame",wc.hInstance);
+        std::puts("Offscreen DWM pair: both resize directions passed");
+    }
     const std::wstring file=L"sample.bin";
     keepHistory=true; autoSave=true; tabShortcuts=true; useWorkspaces=true; openFoldersInTabs=true;
+    {
+        DirectLinks links;
+        REQUIRE(links.window);
+        wchar_t dest[]=L"C:\\Samples\\Documents";
+        COPYDATASTRUCT request{DirectLinks::openPath,sizeof(dest)-sizeof(wchar_t),dest};
+        auto send=[&]{
+            return DirectLinks::receive(links.window,WM_COPYDATA,reinterpret_cast<WPARAM>(links.window),
+                                        reinterpret_cast<LPARAM>(&request));
+        };
+        separateUntil=GetTickCount64()+2500;
+        REQUIRE(send() && links.queue.size()==1 && links.queue.back().detached && !separateUntil.load());
+        REQUIRE(send() && links.queue.size()==2 && !links.queue.back().detached);
+        request.dwData=DirectLinks::openDetached;
+        REQUIRE(send() && links.queue.back().detached);
+        request.dwData=DirectLinks::selectItem;
+        separateUntil=GetTickCount64()+2500;
+        REQUIRE(!send() && separateRequest.accept(L"C:\\Samples") && !separateUntil.load());
+        std::puts("Folder links: delayed launch, next ordinary click, explicit separate and select passed");
+    }
     REQUIRE(testPinRequests());
     std::puts("Background pin/unpin, duplicate tabs, stale commands, reordering and pin persistence passed");
     DWORD active=0;
@@ -331,6 +460,13 @@ int main(){
     REQUIRE(!allowedKey(KReopen,chord(MOD_CONTROL,'W')) && allowedKey(KRename,VK_F2));
     REQUIRE(p1.encode().find(L"showWorkspaceBackground")==std::wstring::npos);
     auto exported=p1.encode();
+    auto previousSettings=exported;
+    auto up=previousSettings.find(L"doubleClickUp=");
+    REQUIRE(up!=std::wstring::npos);
+    previousSettings.erase(up,previousSettings.find(L"\r\n",up)+2-up);
+    REQUIRE(p2.decode(previousSettings) && !p2.get(L"doubleClickUp"));
+    REQUIRE(setLinkWorkspace(L"fixture",7) && loadLinkWorkspace(L"fixture")==7);
+    REQUIRE(setLinkWorkspace(L"fixture",UINT_MAX) && loadLinkWorkspace(L"fixture")==UINT_MAX);
     REQUIRE(p2.decode(exported) && p2.encode()==exported);
     exported.replace(0,ARRAYSIZE(L"Explorer Tab Manager")-1,L"Explorer Tab Memory");
     REQUIRE(!p2.decode(exported) && p2.encode()==p1.encode());
@@ -391,7 +527,50 @@ int main(){
         stopEvent=nullptr;
     }
     std::puts("Cold start probe reuse, changed plans, duplicates and unavailable folders passed");
+    SpaceList themed={{0,L"Main"},{2,L"Work",0,tintBit|RGB(40,100,220)|(0x901eULL<<32)|compactBit}};
+    REQUIRE(writeSpaces(L"themes.bin",themed,2));
+    unsigned selectedSpace=99;
+    auto readBack=readSpaces(L"themes.bin",selectedSpace);
+    REQUIRE(selectedSpace==2 && readBack.size()==2 && !readBack[0].theme && readBack[1].theme==themed[1].theme);
+    DWORD oldSlot=99;
+    const Locations oldRecords={L"0\tMain",L"2\tWork"};
+    REQUIRE(loadSession(L"themes.bin.workspace",oldSlot)==oldRecords && oldSlot==1);
+    PortableSpace outgoing{L"Work",{L"::{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",L"C:\\Video"},1,themed[1].theme};
+    REQUIRE(savePortable(L"themed.txt",outgoing));
+    auto incoming=loadPortable(L"themed.txt");
+    REQUIRE(incoming.theme==outgoing.theme && incoming.paths==outgoing.paths &&
+            incoming.slot==outgoing.slot && incoming.title==outgoing.title);
+    REQUIRE(verifiedWrite(L"themes.bin.themes",{L"broken"},0));
+    readBack=readSpaces(L"themes.bin",selectedSpace);
+    REQUIRE(readBack.size()==2 && selectedSpace==2 && !readBack[1].theme);
+    REQUIRE(writeSpaces(L"themes.bin",themed,2));
+    themed[1].theme=0;
+    REQUIRE(writeSpaces(L"themes.bin",themed,2));
+    readBack=readSpaces(L"themes.bin",selectedSpace);
+    REQUIRE(readBack.size()==2 && !readBack[1].theme);
+    REQUIRE(decodeSpaces({L"0\tMain\t999999999"}).empty());
+    REQUIRE(decodeSpaces({L"0\tMain\tX"}).empty());
+    REQUIRE(decodeSpaces({L"0\tMain\t"}).empty());
     auto desk=GetDesktopWindow();
+    {
+        Session source(L"moves.bin",false);
+        source.workspace=0;
+        TabPicker action;
+        REQUIRE(writeSpaces(source.filePath,{{0,L"Main"},{2,L"Other"}},0));
+        auto dest=workspaceFile(source.filePath,2);
+        REQUIRE(verifiedWrite(dest,{L"C:\\First"},0));
+        action.destination=2;
+        action.destinationName=L"Renamed";
+        REQUIRE(!deliverFolder(nullptr,source,action,L"C:\\Test"));
+        action.destinationName=L"Other";
+        REQUIRE(deliverFolder(nullptr,source,action,L"C:\\Test"));
+        Locations expected={L"C:\\First",L"C:\\Test"};
+        REQUIRE(loadSession(dest.c_str(),oldSlot)==expected && oldSlot==1);
+        action.destination=UINT_MAX;
+        REQUIRE(deliverFolder(nullptr,source,action,L"C:\\Test"));
+        auto list=readSpaces(source.filePath,selectedSpace);
+        REQUIRE(list.size()==3 && selectedSpace==0 && list.back().title==L"Test");
+    }
     for(int dpi: {96,120,144,168,192}) for(int dark=0;dark<2;++dark) {
         std::printf("Testing DPI %d theme %d\n",dpi,dark);
         testDpi=dpi;testDark=dark;
@@ -419,6 +598,16 @@ int main(){
         auto withPending=panel.rows;
         auto ready=withPending;
         std::erase_if(ready,[](const Choice& row){return TabPicker::inSection(TabPicker::Deferred,row);});
+        auto global=ready;
+        global.push_back({Choice::Remote,L"Second workspace  /  C:\\Reference",L"C:\\Reference",{},7});
+        panel.open(desk,global,ref,4);
+        REQUIRE(SendMessageW(panel.list,LB_GETCOUNT,0,0)==4);
+        SetWindowTextW(panel.edit,L"Second workspace");
+        panel.filter();
+        REQUIRE(SendMessageW(panel.list,LB_GETCOUNT,0,0)==1);
+        REQUIRE(panel.selection()==static_cast<int>(global.size()-1));
+        SetWindowTextW(panel.edit,L"");
+        panel.filter();
         panel.open(desk,ready,ref,4);
         auto deferredButton=panel.nav[TabPicker::Deferred].button;
         REQUIRE(!IsWindowVisible(deferredButton));
@@ -433,6 +622,8 @@ int main(){
             SendMessageW(panel.nav[id].button,BM_CLICK,0,0);
         };
         auto resultCount=[&]() {return SendMessageW(panel.list,LB_GETCOUNT,0,0);};
+        REQUIRE(panel.github && IsWindowVisible(panel.github));
+        REQUIRE(wcscmp(TabPicker::repository,L"https://github.com/MXXQN/explorer-tab-manager")==0);
         REQUIRE(panel.tips && SendMessageW(panel.tips,TTM_GETTOOLCOUNT,0,0)==TabPicker::ItemCount);
         REQUIRE(panel.section==TabPicker::OpenTabs && resultCount()==4 && panel.selection()==0);
         REQUIRE(!IsWindowVisible(panel.cancel) && panel.floating && IsWindowVisible(panel.dismissButton));
@@ -456,10 +647,15 @@ int main(){
         REQUIRE(EqualRect(&original,&after));
         SendMessageW(panel.list,LB_SETCURSEL,0,0);
         auto protectedMenu=panel.rowMenu(0);
-        REQUIRE(protectedMenu.size()==5 && !protectedMenu.back().enabled);
+        REQUIRE(protectedMenu.size()==6 && !protectedMenu.back().enabled);
+        REQUIRE(protectedMenu[4].id==TabPicker::SplitRow && protectedMenu[4].enabled);
         REQUIRE(std::wstring(protectedMenu[1].title)==L"Unpin tab");
         auto regular=panel.rowMenu(1);
-        REQUIRE(regular.size()==5 && regular.back().enabled && regular.back().id==TabPicker::CloseRow);
+        REQUIRE(regular.size()==6 && regular.back().enabled && regular.back().id==TabPicker::CloseRow);
+        REQUIRE(regular[4].id==TabPicker::SplitRow);
+        panel.workspacePane.file=L"moves.bin";
+        REQUIRE(panel.rowMenu(1)[5].id==TabPicker::MoveRow);
+        panel.workspacePane.file.clear();
         REQUIRE(panel.rowMenu(2).empty() && panel.rowMenu(6).empty() && panel.rowMenu(-1).empty());
         panel.queueRow(0,TabPicker::CloseRow);
         REQUIRE(panel.chosen==-1);
@@ -586,16 +782,57 @@ int main(){
         REQUIRE(inspect(panel,shot?(dark?"workspace-page-dark.bmp":"workspace-page-light.bmp"):nullptr,panel.rail,96));
         SendMessageW(inside.add,BM_CLICK,0,0);
         REQUIRE(inside.mode==SpacePanel::Create && inside.fresh && inspect(inside,nullptr));
+        inside.click(inside.swatch[9]);
+        REQUIRE(IsWindowVisible(inside.icons[6]));
+        inside.click(inside.icons[6]);
+        REQUIRE(workspaceGlyph(inside.draft)==0x913C && displayedTheme(inside.owner,0)==inside.draft);
+        inside.click(inside.icons[3]);
+        REQUIRE(inside.draft==(tintBit|SpacePanel::colors[9]|(3u<<25)));
+        REQUIRE(displayedTheme(inside.owner,0)==inside.draft);
+        SendMessageW(inside.compact,BM_CLICK,0,0);
+        REQUIRE(inside.draft&compactBit);
+        REQUIRE(displayedTheme(inside.owner,0)==inside.draft);
+        SendMessageW(inside.compact,BM_CLICK,0,0);
         SetWindowTextW(inside.edit,L"My drafts");
         panel.open(desk,fixture,ref,4);
         REQUIRE(inside.input()==L"My drafts" && IsWindowVisible(inside.edit));
+        inside.click(inside.more);
+        REQUIRE(inside.choosing && inside.matches.size()==3105);
+        REQUIRE(inspect(inside,shot && dark?"icon-gallery.bmp":nullptr,0,56));
+        REQUIRE(IsWindowVisible(inside.cells[59]));
+        SendMessageW(inside.window,WM_MOUSEWHEEL,MAKEWPARAM(0,-WHEEL_DELTA),0);
+        REQUIRE(inside.offset==60);
+        inside.click(inside.prevIcons);
+        SetWindowTextW(inside.edit,L"weed");
+        REQUIRE(!inside.matches.empty() && inside.matches.front()->code==0x913C);
+        SetWindowTextW(inside.edit,L"camera");
+        REQUIRE(inside.offset==0 && !inside.matches.empty() && inside.matches.size()<60);
+        auto code=inside.matches.front()->code;
+        REQUIRE(vectorIcon(code));
+        inside.click(inside.cells[0]);
+        REQUIRE(!inside.choosing && inside.input()==L"My drafts" && workspaceGlyph(inside.draft)==code);
+        REQUIRE(displayedTheme(inside.owner,0)==inside.draft);
+        inside.click(inside.swatch[2]);
+        REQUIRE(workspaceGlyph(inside.draft)==code);
+        inside.click(inside.more);
+        SetWindowTextW(inside.edit,L"Cannabis");
+        inside.click(inside.cells[0]);
+        REQUIRE(workspaceGlyph(inside.draft)==0x913C && displayedTheme(inside.owner,0)==inside.draft);
+        REQUIRE(inspect(inside,shot && dark?"leaf-dark.bmp":nullptr,0,56));
+        inside.click(inside.icons[0]);
+        REQUIRE(!workspaceGlyph(inside.draft));
+        REQUIRE(displayedTheme(inside.owner,0)==inside.draft);
         REQUIRE(inspect(panel,shot && dark?"workspace-name-dark.bmp":nullptr,panel.rail,56));
         SendMessageW(inside.cancel,BM_CLICK,0,0);
         SendMessageW(inside.copy,BM_CLICK,0,0);
+        REQUIRE(!number(inside.owner,previewEditor));
         REQUIRE(inside.mode==SpacePanel::Create && !inside.fresh);
         SendMessageW(inside.cancel,BM_CLICK,0,0);
         SendMessageW(inside.rename,BM_CLICK,0,0);
         REQUIRE(inside.mode==SpacePanel::Rename && inspect(inside,nullptr));
+        REQUIRE(!inside.draft);
+        inside.click(inside.swatch[0]);
+        REQUIRE(!inside.draft);
         inside.page(SpacePanel::Remove,1);
         REQUIRE(inspect(inside,nullptr));
         inside.page(SpacePanel::Import);
@@ -606,6 +843,16 @@ int main(){
         REQUIRE(panel.workspacePage && !panel.keyPage && inside.mode==SpacePanel::Browse);
         clickMenu(TabPicker::SettingsPage);
         REQUIRE(panel.settings && IsWindowVisible(panel.resetPrefs) && !IsWindowVisible(inside.window));
+        REQUIRE(panel.rows[1].index==TabPicker::workspaceNameOption && panel.workspaceNameVisible);
+        REQUIRE(inspect(panel,shot && dark?"name-setting.bmp":nullptr,panel.rail));
+        panel.changeOption(1);
+        REQUIRE(!panel.workspaceNameVisible);
+        clickMenu(TabPicker::Groups);
+        inside.page(SpacePanel::Rename,inside.active);
+        REQUIRE(SendMessageW(inside.compact,BM_GETCHECK,0,0)==BST_UNCHECKED);
+        clickMenu(TabPicker::SettingsPage);
+        panel.changeOption(1);
+        REQUIRE(panel.workspaceNameVisible);
         clickMenu(TabPicker::OpenTabs);
         SetWindowTextW(panel.edit,L"workspaces");
         REQUIRE(resultCount()==1);

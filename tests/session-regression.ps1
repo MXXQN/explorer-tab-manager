@@ -67,7 +67,7 @@ namespace workspace_test {
 #define ARRAYSIZE(x) (sizeof(x)/sizeof(x[0]))
 constexpr DWORD MAXDWORD=0xffffffff;
 // The Windhawk compiler's std::to_wstring is not constexpr.
-constexpr std::wstring decimal(unsigned n){
+constexpr std::wstring decimal(ULONGLONG n){
     std::wstring out;
     do{out.insert(out.begin(),static_cast<wchar_t>(L'0'+n%10));n/=10;}while(n);
     return out;
@@ -76,7 +76,11 @@ $spaceTypes
 struct Store {
     Locations metadata;
     DWORD selected=0;
-    constexpr Locations loadSession(PCWSTR,DWORD& slot){ slot=selected;return metadata; }
+    constexpr Locations loadSession(PCWSTR path,DWORD& slot){
+        if(std::wstring(path)==L"saved.themes") return {};
+        slot=selected;
+        return metadata;
+    }
     constexpr bool missingFile(const std::wstring& file) {
         return file==L"saved.workspace" && metadata.empty();
     }
@@ -141,6 +145,9 @@ constexpr bool validPortable(){
         data.paths==Locations{L"C:\\Images",L"Home",L"C:\\Images"};
 }
 static_assert(validPortable());
+static_assert(parsePortable(L"Explorer Tab Manager 2\nFilm\n268435456\n1\nHome").theme==268435456);
+static_assert(parsePortable(L"Explorer Tab Manager 2\nFilm\n999999999\n1\nHome").paths.empty());
+static_assert(parsePortable(L"Explorer Tab Manager 2\nFilm\nx\n1\nHome").paths.empty());
 static_assert(parsePortable(L"Explorer Tab Manager 1\nFilm\n1\nC:\\Video").paths.size()==1);
 static_assert(parsePortable(L"Explorer Tab Manager 1\nVideo\n1\n\\\\host\\share").paths.size()==1);
 static_assert(parsePortable(L"Explorer Tab Manager 1\nVideo\n0\nC:\\").paths.empty());

@@ -29,17 +29,24 @@ Prefer to open fewer folders at startup? Turn on **Load tabs on demand** in **Ta
 
 - **Folder links.** Open links in the same window. If the folder is already open, Explorer switches to its tab without moving it. You can exclude specific folders.
 - **Workspaces.** Keep several projects open side by side. Start with Home and your pins or copy your current tabs. The last workspace you close comes back next time.
-- **Tab Manager.** Search by folder name or path. Right-click a result to pin it, close it, open it separately or create a desktop shortcut.
+- **Tab Manager.** Search across open workspaces by folder name, path or workspace name. Right-click a result to pin it, close it, open it separately or create a desktop shortcut.
 - **Pinned tabs.** Press **Ctrl+Shift+P** to keep a tab on the left and protect it from accidental closure.
 - **Recently closed.** Press **Ctrl+Shift+T** to reopen a tab or window. Browse up to 200 entries, even after a restart.
 - **Recovery.** Choose from up to five saved sessions and restore only the missing folders.
 - **Navigation.** Go back within a tab and remember your selection and scroll position.
 
+## Working across windows
+
+- **Open side by side.** Right-click a tab to open it next to your current window. Drag the shared edge to resize both windows. Pinned tabs and the last tab open as copies.
+- **Move to workspace.** Right-click an unpinned tab to move it to another workspace while keeping at least one tab in the original window.
+- **Separate windows.** Ctrl+Shift+click a folder in the file list or a folder shortcut in Start. Temporary tabs and pins stay separate from your saved workspace.
+- **Default workspace for links.** Choose which workspace receives folder links while it is open.
+
 ## Personalization
 
-**Workspace themes (1.0.2).** Right-click the workspace button and choose **Edit workspace**. Pick a color, choose from over 3,000 icons and decide whether to show the name. See the changes on the tab bar before you save.
+**Workspace themes.** Right-click the workspace button and choose **Edit workspace**. Pick a color, choose from over 3,000 icons and decide whether to show the name. See the changes on the tab bar before you save.
 
-**Mouse and keyboard.** Enable wheel switching, double-click to close or **Ctrl+Tab** to alternate between your two most recent tabs. Change or clear shortcuts in **Tab Manager → Keyboard shortcuts**.
+**Mouse and keyboard.** Double-click empty space in the file list to go up a folder when **Double-click to go up** is enabled. Enable wheel switching, double-click to close or **Ctrl+Tab** to alternate between your two most recent tabs. Change or clear shortcuts in **Tab Manager → Keyboard shortcuts**.
 
 Your settings apply to your Windows account. Use **Reset** to return to the Windhawk defaults.
 
@@ -73,4 +80,4 @@ Some links briefly open a new window. Shortcuts that only bring Explorer to the 
 
 ## License
 
-MIT. Copyright 2026 Maxxwell Quinn.
+MIT. Copyright 2026 Maxxwell Quinn. The source includes the license notices for Lucide and Feather icons.

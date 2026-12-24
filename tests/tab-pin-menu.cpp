@@ -62,6 +62,13 @@ static bool hasTabSlot(HWND f,HWND c){return GetParent(c)==f;}
 namespace DirectLinks { static constexpr wchar_t name[]=L"ExplorerTabManager.MenuTest.01"; }
 static HWND receiver;
 static bool toolPeer(HWND h){return h==receiver;}
+#include <mutex>
+static constexpr UINT transferMessage=WM_APP+81;
+static constexpr PCWSTR spaceTag=L"workspace";
+struct Space {unsigned id;std::wstring title;};
+using SpaceList=std::vector<Space>;
+static std::mutex menuLock;
+static auto menuSpaces=std::make_shared<const SpaceList>(SpaceList{{0,L"Main"},{1,L"Other"}});
 #include "tab-pin-menu.inc"
 
 #define CHECK(x) do {if(!(x)){printf("Failed at line %d: %s\n",__LINE__,#x);ExitProcess(2);}}while(0)
@@ -73,7 +80,7 @@ static void waitFor(Condition done) {
     do {
         MSG msg;
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) {
-            if(!msg.hwnd && (msg.message==pinTabMessage || msg.message==unpinTabMessage)) {
+            if(!msg.hwnd && (msg.message==pinTabMessage || msg.message==unpinTabMessage || msg.message==transferMessage)) {
                 received=msg;
                 ++requests;
             }
@@ -108,7 +115,8 @@ int main() {
         receiver=CreateWindowExW(0,wc.lpszClassName,L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
         HWND child=CreateWindowExW(0,L"STATIC",L"",WS_CHILD,0,0,1,1,frame,nullptr,nullptr,nullptr);
         CHECK(frame && receiver && child);
-        mark(frame,pinWanted,pinMenuEnabled);
+        mark(frame,pinWanted,pinMenuEnabled|16);
+        mark(frame,spaceTag,1);
         mark(child,pinSlot,2);
         hosting::DesktopWindowXamlSource host;
         host.Initialize(Microsoft::UI::WindowId{reinterpret_cast<uint64_t>(frame)});
@@ -142,7 +150,12 @@ int main() {
             CHECK(entry && entry->current());
             menu.ShowAt(second);
             waitFor([&]{return opened;});
-            CHECK(menu.Items().Size()==2 && menu.Items().GetAt(0)==close);
+            CHECK(menu.Items().Size()==(number(child,pinRank)?3:4) && menu.Items().GetAt(0)==close);
+            CHECK(entry->split.Text()==L"Open side by side");
+            if(!number(child,pinRank)) {
+                CHECK(entry->move.Items().Size()==2);
+                CHECK(entry->move.Items().GetAt(0).as<ctl::MenuFlyoutItem>().Text()==L"Other");
+            }
             auto item=menu.Items().GetAt(1).as<ctl::MenuFlyoutItem>();
             CHECK(item.Text()==label && item.Icon() && item.Visibility()==xaml::Visibility::Visible);
             CHECK(tabs.SelectedIndex()==0);
@@ -161,6 +174,9 @@ int main() {
             CHECK(HWND(received.wParam)==child && HWND(received.lParam)==frame);
         };
         open(L"Pin tab");
+        entry->transfer(2);
+        waitFor([&]{return requests==1;});
+        CHECK(received.message==transferMessage && received.wParam==2 && HWND(received.lParam)==child);
         click(pinTabMessage);
         mark(child,pinRank,1);
         open(L"Unpin tab");

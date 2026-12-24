@@ -6,7 +6,7 @@ New-Item -Path $dir -ItemType Directory | Out-Null
 try {
     $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\explorer-tab-manager.wh.cpp'))
     $start = $source.IndexOf('struct TabPinMenu {')
-    $end = $source.IndexOf('struct WorkspaceFlyout {')
+    $end = $source.IndexOf('static auto lucideGeometry(')
     if ($start -lt 0 -or $end -le $start) { throw 'Missing native tab menu code' }
     [IO.File]::WriteAllText((Join-Path $dir 'tab-pin-menu.inc'), $source.Substring($start,$end-$start))
     $exe = Join-Path $dir 'TabPinMenuTest.exe'

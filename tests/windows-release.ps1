@@ -10,18 +10,28 @@ try {
     $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\explorer-tab-manager.wh.cpp'))
     $version = [regex]::Match($source,'@version\s+(\S+)').Groups[1].Value
     # Omit Windhawk entry points. Keep the actual codec, session and panel code.
-    $ordering = $source.IndexOf('static void pinsFirst(')
+    $ordering = $source.IndexOf('static bool sameStrip(')
+    $tint = $source.IndexOf('struct CaptionTint {')
+    $caption = $source.Substring($tint,$source.IndexOf('struct ManagerButton : CaptionTint')-$tint)
+    $transfer = $source.IndexOf('static bool deliverFolder(')
     $matching = $source.IndexOf('static void matchPins(')
     $fleetStart = $source.IndexOf('struct IdleRing {')
     $fleet = $source.Substring($fleetStart,$source.IndexOf('static DWORD WINAPI run(void*) {',$fleetStart)-$fleetStart)
     $source = $source.Substring(0,$source.IndexOf('static bool addMissing(')) +
         $source.Substring($ordering,$source.IndexOf('static bool switchWorkspace(')-$ordering) +
-        $source.Substring($matching,$source.IndexOf('static void syncPins(')-$matching) +
-        'static void syncPins(Session&) {} struct ViewMemory {void observe(IShellWindows*,const Session&) {}};' +
-        $fleet
+        $source.Substring($matching,$source.IndexOf('static void openManager(',$matching)-$matching) +
+        'struct ViewMemory {void observe(IShellWindows*,const Session&) {}};' +
+        $fleet + $source.Substring($transfer,$source.IndexOf('static bool splitFolder(')-$transfer)
+    $source += $caption
     # Redirect per-user preferences to the new isolated test directory.
+    $source=$source.Replace('L"CabinetWClass"','L"ETMFixtureFrame"')
+    $source=$source.Replace('L"ExplorerTabManager.FolderLink.1"','L"ETMFixtureLink"')
+    $source=$source.Replace('static std::wstring explorerFile() {','static std::wstring explorerFile() { wchar_t exe[MAX_PATH]{}; GetModuleFileNameW(nullptr,exe,MAX_PATH); return exe;')
+    $source=$source.Replace('static bool separateKeys() {','static bool separateKeys() { return false;')
     $source = $source.Replace('auto file=sessionFilePath();', 'std::wstring file=L"fixture";')
     if (!$source.Contains('std::wstring file=L"fixture";')) { throw 'Settings isolation failed' }
+    # Synthetic workspace IDs must not resolve to the user's Explorer windows.
+    $source = $source.Replace('static HWND spaceWindow(unsigned id) {','static HWND spaceWindow(unsigned id) { return nullptr;')
     $source = $source.Replace('BOOL dark = !contrast && !light;', 'BOOL dark = testDark;')
     $source = $source.Replace('style(GetDpiForWindow(host))','style(testDpi)')
     $source = $source.Replace('style(GetDpiForWindow(positioned?window:host))','style(testDpi)')
@@ -44,7 +54,7 @@ static bool testDark = false;
     $binary = Join-Path $dir 'ExplorerTabManagerTests.exe'
     $test = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'windows-release.cpp'))
     [IO.File]::WriteAllText($cpp,($prefix + [Environment]::NewLine + $source + [Environment]::NewLine + $test))
-    & $Compiler -target x86_64-w64-mingw32 -std=c++23 -fms-extensions -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -D_WIN32_IE=0x0A00 -DNTDDI_VERSION=0x0A000008 -static -O1 $cpp -o $binary -lole32 -loleaut32 -lshell32 -luuid -ladvapi32 -lcrypt32 -ldwmapi -lgdi32 -luxtheme -lcomctl32
+    & $Compiler -target x86_64-w64-mingw32 -std=c++23 -fms-extensions -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -D_WIN32_IE=0x0A00 -DNTDDI_VERSION=0x0A000008 -static -O1 $cpp -o $binary -lcomdlg32 -lole32 -loleaut32 -lshell32 -luuid -ladvapi32 -lcrypt32 -ldwmapi -lgdi32 -luxtheme -lcomctl32
     if ($LASTEXITCODE) { throw 'Could not build integration tests' }
     # Build an ETM1 fixture in the format written by 0.3.0 without using the new writer.
     $folders = @('C:\Samples\Photos','C:\Samples\Documents','C:\Samples\Photos','C:\Samples\Media')
