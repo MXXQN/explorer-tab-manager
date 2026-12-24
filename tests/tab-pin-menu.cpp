@@ -110,8 +110,10 @@ int main() {
         wc.hInstance=GetModuleHandleW(nullptr);
         wc.lpszClassName=DirectLinks::name;
         CHECK(RegisterClassW(&wc));
+        // Keep the XAML island just outside the desktop. Extreme negative
+        // coordinates can fail in the compositor when the flyout opens.
         HWND frame=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,wc.lpszClassName,L"Test",
-                                   WS_POPUP,-31000,-31000,800,160,nullptr,nullptr,nullptr,nullptr);
+                                   WS_POPUP,GetSystemMetrics(SM_XVIRTUALSCREEN)-850,GetSystemMetrics(SM_YVIRTUALSCREEN)-200,800,160,nullptr,nullptr,nullptr,nullptr);
         receiver=CreateWindowExW(0,wc.lpszClassName,L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
         HWND child=CreateWindowExW(0,L"STATIC",L"",WS_CHILD,0,0,1,1,frame,nullptr,nullptr,nullptr);
         CHECK(frame && receiver && child);

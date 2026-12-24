@@ -772,7 +772,7 @@ int main(){
         REQUIRE(IsWindowVisible(inside.dismissButton) && inside.items.size()==3 && inside.liveCopy.slot==2);
         inside.filter(inside.active);
         inside.layout();
-        REQUIRE(!IsWindowVisible(inside.remove) && !IsWindowVisible(inside.accept));
+        REQUIRE(IsWindowVisible(inside.remove) && !IsWindowVisible(inside.accept));
         SetWindowTextW(inside.edit,L"no such workspace");
         inside.filter();
         inside.layout();
@@ -861,6 +861,44 @@ int main(){
             inside.apply();
             REQUIRE(inside.mode==SpacePanel::Browse && !inside.get(1));
             REQUIRE(linkWorkspace==UINT_MAX && loadLinkWorkspace(inside.file)==UINT_MAX);
+            for(bool blank:{true,false}) {
+                inside.page(SpacePanel::Browse,inside.active);
+                SendMessageW(blank?inside.add:inside.copy,BM_CLICK,0,0);
+                REQUIRE(inside.mode==SpacePanel::Create && inside.fresh==blank);
+                SetWindowTextW(inside.edit,blank?L"Librewolf":L"Copy test");
+                inside.click(inside.swatch[1]);
+                auto theme=inside.draft;
+                SendMessageW(inside.accept,BM_CLICK,0,0);
+                REQUIRE(inside.submitted && inside.result.kind==Choice::Workspace);
+                unsigned current=UINT_MAX;
+                auto disk=readSpaces(inside.file,current);
+                REQUIRE(current==inside.active && disk.back().id==inside.result.index &&
+                        disk.back().theme==theme && disk.back().title==inside.result.caption);
+                DWORD activeSlot=MAXDWORD;
+                auto stored=loadSession(workspaceFile(inside.file,disk.back().id).c_str(),activeSlot);
+                if(blank) REQUIRE(stored.size()==1 && isLandingPage(stored[0]) && !activeSlot);
+                else REQUIRE(stored==inside.liveCopy.paths && activeSlot==inside.liveCopy.slot);
+                inside.submitted=false;
+                inside.page(SpacePanel::Browse,inside.result.index,L"Workspace saved.");
+                REQUIRE(inside.error==L"Workspace saved." && inside.selectedId()==inside.result.index);
+            }
+            auto originalActive=inside.active;
+            Session live(inside.file,false);
+            live.workspace=inside.active;
+            live.lastFrame=inside.owner;
+            inside.findSession=[&](unsigned id)->Session*{return id==live.workspace ? &live : nullptr;};
+            live.restoreOnOpen=false;
+            inside.page(SpacePanel::Browse,originalActive);
+            inside.click(inside.remove);
+            REQUIRE(inside.mode==SpacePanel::Remove && inside.get(originalActive));
+            inside.apply();
+            REQUIRE(!inside.get(originalActive) && independent(inside.owner));
+            REQUIRE(live.workspace==separateSpace && inside.active==separateSpace);
+            unsigned fallbackId=UINT_MAX;
+            auto remaining=readSpaces(inside.file,fallbackId);
+            REQUIRE(!remaining.empty() && inside.get(fallbackId));
+            inside.findSession={};
+            inside.active=originalActive;
             inside.items=saved;
             inside.file=original;
             DestroyWindow(inside.owner);

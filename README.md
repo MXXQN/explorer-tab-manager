@@ -28,7 +28,7 @@ Prefer to open fewer folders at startup? Turn on **Load tabs on demand** in **Ta
 ## Features
 
 - **Folder links.** Open links in the same window. If the folder is already open, Explorer switches to its tab without moving it. You can exclude specific folders.
-- **Workspaces.** Keep several projects open side by side. Start with Home and your pins or copy your current tabs. The last workspace you close comes back next time.
+- **Workspaces.** Keep several projects open side by side. Start with Home and your pins or copy your current tabs. The last workspace you close comes back next time. Removing an open workspace keeps its tabs in a separate window. Keep at least one saved workspace.
 - **Tab Manager.** Search across open workspaces by folder name, path or workspace name. Right-click a result to pin it, close it, open it separately or create a desktop shortcut. The shortcut stays on your desktop and still works if you remove the mod.
 - **Pinned tabs.** Press **Ctrl+Shift+P** to keep a tab on the left and protect it from accidental closure.
 - **Recently closed.** Press **Ctrl+Shift+T** to reopen a tab or window. Browse up to 200 entries, even after a restart.
@@ -74,7 +74,7 @@ Some links briefly open a new window. Shortcuts that only bring Explorer to the 
 | Tab manager | Shift+F10 | Open the selected tab's menu |
 | Workspaces | Ctrl+N | Create a workspace |
 | Workspaces | F2 | Rename a workspace |
-| Workspaces | Delete | Confirm removal of a closed workspace |
+| Workspaces | Delete | Confirm removal of the selected workspace |
 | Workspaces | Ctrl+I | Import a workspace |
 | Workspaces | Ctrl+E | Export a workspace |
 
