@@ -21,7 +21,7 @@ try {
         $source.Substring($ordering,$source.IndexOf('static bool switchWorkspace(')-$ordering) +
         $source.Substring($matching,$source.IndexOf('static void openManager(',$matching)-$matching) +
         'struct ViewMemory {void observe(IShellWindows*,const Session&) {}};' +
-        $fleet + $source.Substring($transfer,$source.IndexOf('static bool splitFolder(')-$transfer)
+        $fleet + $source.Substring($transfer,$source.IndexOf('static void splitWarning(')-$transfer)
     $source += $caption
     # Redirect per-user preferences to the new isolated test directory.
     $source=$source.Replace('L"CabinetWClass"','L"ETMFixtureFrame"')

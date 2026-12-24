@@ -465,6 +465,10 @@ int main(){
     REQUIRE(up!=std::wstring::npos);
     previousSettings.erase(up,previousSettings.find(L"\r\n",up)+2-up);
     REQUIRE(p2.decode(previousSettings) && !p2.get(L"doubleClickUp"));
+    auto separate=previousSettings.find(L"separateFileClick=");
+    REQUIRE(separate!=std::wstring::npos);
+    previousSettings.erase(separate,previousSettings.find(L"\r\n",separate)+2-separate);
+    REQUIRE(p2.decode(previousSettings) && p2.get(L"separateFileClick") && !p2.get(L"doubleClickUp"));
     REQUIRE(setLinkWorkspace(L"fixture",7) && loadLinkWorkspace(L"fixture")==7);
     REQUIRE(setLinkWorkspace(L"fixture",UINT_MAX) && loadLinkWorkspace(L"fixture")==UINT_MAX);
     REQUIRE(p2.decode(exported) && p2.encode()==exported);
@@ -803,8 +807,11 @@ int main(){
         SendMessageW(inside.window,WM_MOUSEWHEEL,MAKEWPARAM(0,-WHEEL_DELTA),0);
         REQUIRE(inside.offset==60);
         inside.click(inside.prevIcons);
-        SetWindowTextW(inside.edit,L"weed");
-        REQUIRE(!inside.matches.empty() && inside.matches.front()->code==0x913C);
+        for(auto term:{L"Leaf",L"Plant",L"Nature"}) {
+            SetWindowTextW(inside.edit,term);
+            REQUIRE(std::count_if(inside.matches.begin(),inside.matches.end(),
+                [](auto g){return g->code==0x913C;})==1);
+        }
         SetWindowTextW(inside.edit,L"camera");
         REQUIRE(inside.offset==0 && !inside.matches.empty() && inside.matches.size()<60);
         auto code=inside.matches.front()->code;
@@ -835,6 +842,31 @@ int main(){
         REQUIRE(!inside.draft);
         inside.page(SpacePanel::Remove,1);
         REQUIRE(inspect(inside,nullptr));
+        {
+            auto original=inside.file;
+            auto saved=inside.items;
+            WNDCLASSW wc{};
+            wc.lpfnWndProc=DefWindowProcW;
+            wc.hInstance=GetModuleHandleW(nullptr);
+            wc.lpszClassName=L"ETMFixtureFrame";
+            REQUIRE(RegisterClassW(&wc));
+            auto previousOwner=inside.owner;
+            inside.owner=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,wc.lpszClassName,L"",
+                WS_OVERLAPPEDWINDOW,-28000,-28000,640,500,nullptr,nullptr,wc.hInstance,nullptr);
+            ShowWindow(inside.owner,SW_SHOWNOACTIVATE);
+            REQUIRE(usableFrame(inside.owner) && inside.active!=1 && inside.get(1));
+            inside.file=L"delete-link-fixture";
+            REQUIRE(writeSpaces(inside.file,inside.items,inside.active));
+            REQUIRE(setLinkWorkspace(inside.file,1));
+            inside.apply();
+            REQUIRE(inside.mode==SpacePanel::Browse && !inside.get(1));
+            REQUIRE(linkWorkspace==UINT_MAX && loadLinkWorkspace(inside.file)==UINT_MAX);
+            inside.items=saved;
+            inside.file=original;
+            DestroyWindow(inside.owner);
+            inside.owner=previousOwner;
+            UnregisterClassW(wc.lpszClassName,wc.hInstance);
+        }
         inside.page(SpacePanel::Import);
         REQUIRE(inspect(inside,nullptr));
         clickMenu(TabPicker::Keyboard);

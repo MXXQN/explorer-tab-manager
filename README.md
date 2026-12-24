@@ -29,7 +29,7 @@ Prefer to open fewer folders at startup? Turn on **Load tabs on demand** in **Ta
 
 - **Folder links.** Open links in the same window. If the folder is already open, Explorer switches to its tab without moving it. You can exclude specific folders.
 - **Workspaces.** Keep several projects open side by side. Start with Home and your pins or copy your current tabs. The last workspace you close comes back next time.
-- **Tab Manager.** Search across open workspaces by folder name, path or workspace name. Right-click a result to pin it, close it, open it separately or create a desktop shortcut.
+- **Tab Manager.** Search across open workspaces by folder name, path or workspace name. Right-click a result to pin it, close it, open it separately or create a desktop shortcut. The shortcut stays on your desktop and still works if you remove the mod.
 - **Pinned tabs.** Press **Ctrl+Shift+P** to keep a tab on the left and protect it from accidental closure.
 - **Recently closed.** Press **Ctrl+Shift+T** to reopen a tab or window. Browse up to 200 entries, even after a restart.
 - **Recovery.** Choose from up to five saved sessions and restore only the missing folders.
@@ -39,7 +39,7 @@ Prefer to open fewer folders at startup? Turn on **Load tabs on demand** in **Ta
 
 - **Open side by side.** Right-click a tab to open it next to your current window. Drag the shared edge to resize both windows. Pinned tabs and the last tab open as copies.
 - **Move to workspace.** Right-click an unpinned tab to move it to another workspace while keeping at least one tab in the original window.
-- **Separate windows.** Ctrl+Shift+click a folder in the file list or a folder shortcut in Start. Temporary tabs and pins stay separate from your saved workspace.
+- **Separate windows.** Ctrl+Shift+click a folder in the file list or a folder shortcut in Start. Turn off **Ctrl+Shift+click in Explorer** to keep range selection in the file list. Temporary tabs and pins stay separate from your saved workspace.
 - **Default workspace for links.** Choose which workspace receives folder links while it is open.
 
 ## Personalization
