@@ -676,6 +676,23 @@ constexpr bool onDemandExplicitLaunch(){
     return s.disk.size()==9 && s.disk[0]==L"new" && s.savedIndex==0;
 }
 static_assert(reloadOnHome());
+constexpr bool singleHomeAfterBurst(){
+    auto s=sample();
+    s.pending=s.disk={L"Portable"};
+    s.savedIndex=0;
+    s.restoreOnOpen=false;
+    s.fake={{1,L"Home"}};
+    s.observe();s.observe();
+    if(!s.snapshot.empty() || s.pending!=s.disk)return false;
+    s.tick(nullptr,{});
+    if(s.disk!=Locations{L"Portable"})return false;
+    s.restoreSuccess=s.confirmedLanding=true;
+    s.tick(nullptr,{1,2,3,4,5,6,7,8,9,10,11,12,13});
+    if(!s.multiple || s.calls)return false;
+    s.observe();s.observe();
+    return !s.multiple && s.calls==1 && s.snapshot==Locations{L"Portable"};
+}
+static_assert(singleHomeAfterBurst());
 static_assert(reloadDeferred());
 constexpr bool reloadUnavailable(){
     auto s=sample();
