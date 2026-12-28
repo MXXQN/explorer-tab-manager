@@ -513,6 +513,16 @@ int main(){
         REQUIRE(stopEvent);
         RestoreProbe probe;
         restoreProbe=&probe;
+        const std::wstring label=L"Search Results in ETM Fixture 397";
+        REQUIRE(unavailableFolders({label,L"::{20d04fe0-3aea-1069-a2d8-08002b30309d}"}, {})==Locations{label});
+        REQUIRE(unavailableFolders({label},{label}).empty());
+        Session search(L"search-fixture.bin",true);
+        search.pending={L"C:\\Samples",label};
+        search.savedIndex=1;
+        search.deferUnavailable({L"C:\\Samples"});
+        REQUIRE(search.pending==Locations{L"C:\\Samples"} && search.savedIndex==0);
+        REQUIRE(search.deferred.sleeping==Locations{label});
+        std::puts("Unresolvable search label deferred without blocking the live folder");
         wchar_t local[MAX_PATH]{};
         REQUIRE(GetCurrentDirectoryW(ARRAYSIZE(local),local)<ARRAYSIZE(local));
         auto absent=std::wstring(local)+L"\\missing-test-folder";

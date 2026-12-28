@@ -27,6 +27,7 @@ $portable = (Get-SessionFragment 'struct PortableSpace {' 'static bool savePorta
 $gaps = (Get-SessionFragment 'static std::vector<bool> recoveryGaps(' 'struct Choice {').Replace('static std::vector<bool>', 'constexpr std::vector<bool>')
 $session = (Get-SessionFragment 'static Locations missingFolders' '    Session(std::wstring storage').Replace('static Locations', 'static constexpr Locations').Replace('nullptr','0').Replace('void keepOrder','constexpr void keepOrder').Replace('    void begin(', '    constexpr void begin(').Replace('    void update(', '    constexpr void update(').Replace('    Locations complete(', '    constexpr Locations complete(')
 $methods = (Get-SessionFragment '    void deferUnavailable(' '// Store local calendar days').Replace('    void ','    constexpr void ').Replace('nullptr','0')
+$methods = $methods.Replace('bool saveLive(const Locations& paths, DWORD selected) const','constexpr bool saveLive(const Locations& paths, DWORD selected)')
 $journal = (Get-SessionFragment 'struct TabJournal {' '    void checkpoint(').Replace('    void ', '    constexpr void ')
 $localPath = (Get-SessionFragment 'static bool localPath(' 'static bool localFolder(').Replace('static bool localPath(', 'static constexpr bool localPath(')
 $folderCommand = (Get-SessionFragment 'struct FolderCommand {' 'static std::wstring explorerFile(').Replace('static FolderCommand folderCommand(', 'static constexpr FolderCommand folderCommand(')
@@ -572,6 +573,51 @@ constexpr bool closingStrip(bool confirm, bool immediateReopen) {
 static_assert(closingStrip(false,false));static_assert(closingStrip(false,true));
 static_assert(closingStrip(true,false));static_assert(closingStrip(true,true));
 static_assert(interrupted(1));static_assert(interrupted(2));static_assert(interrupted(5));static_assert(interrupted(10));
+constexpr bool failedRestoreResumesSaving(){
+    auto s=sample();
+    s.pending=s.disk={L"A",L"Search Results in folder"};
+    s.savedIndex=0;
+    s.fake={{1,L"A"}};
+    for(int i=0;i<10;i++)s.observe();
+    if(s.calls!=3 || s.restoreOnOpen || s.snapshot!=Locations{L"A"} ||
+       s.deferred.sleeping!=Locations{L"Search Results in folder"})return false;
+    s.fake.push_back({2,L"new"});
+    s.observe();
+    if(!s.pending.empty() || !s.saveLive(s.snapshot,s.activeIndex) ||
+       s.disk!=Locations{L"A",L"new",L"Search Results in folder"})return false;
+    s.fake.push_back({3,L"Search Results in folder"});
+    s.observe();
+    if(!s.deferred.sleeping.empty())return false;
+    s.tick(nullptr,{});
+    return s.disk.size()==3 && s.savedIndex==2 && s.calls==3;
+}
+constexpr bool failedRestoreProtectsOrder(){
+    auto s=sample();
+    auto original=s.disk;
+    s.fake={{1,L"Home"}};
+    for(int i=0;i<10;i++)s.observe();
+    if(s.restoreOnOpen || !s.saveLive(s.snapshot,s.activeIndex) || s.disk!=original)return false;
+    s.tick(nullptr,{});
+    return s.pending==original && s.savedIndex==7 && s.deferred.sleeping.empty();
+}
+static_assert(failedRestoreResumesSaving());
+static_assert(failedRestoreProtectsOrder());
+constexpr bool closeDuringFinalRetry(){
+    auto s=sample();
+    s.fake={{1,L"new"}};
+    for(int i=0;i<8 && s.calls<3;i++)s.observe();
+    if(s.calls!=3)return false;
+    s.clock+=100;
+    s.tick(nullptr,{1});
+    s.clock+=100;
+    s.tick(nullptr,{1});
+    if(!s.restoreOnOpen || s.clock>=s.retryAt)return false;
+    auto original=s.disk;
+    s.tick(nullptr,{});
+    original.push_back(L"new");
+    return s.disk==original && s.savedIndex==7;
+}
+static_assert(closeDuringFinalRetry());
 constexpr bool priorityLaunch() {
     auto s=sample();
     s.confirmedLanding=true;
